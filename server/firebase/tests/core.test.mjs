@@ -36,6 +36,15 @@ test("single owner project must be explicitly enabled; emulators never accepted 
   );
   assert.throws(() => validateCrmConfig(base, {}));
 });
+test("live business alerts require both providers and owner approval", () => {
+  const env = {...base, CRM_NOTIFICATIONS_MODE:'live', CRM_NOTIFICATION_APPROVAL:'owner-approved'};
+  assert.throws(() => validateCrmConfig(env, context), /Both business alert providers/);
+  const configured = {...env, RESEND_API_KEY:'synthetic',CRM_EMAIL_FROM:'from@example.invalid',CRM_EMAIL_TO:'owner@example.invalid',
+     WHATSAPP_BUSINESS_TOKEN:'synthetic',WHATSAPP_PHONE_NUMBER_ID:'123',WHATSAPP_GRAPH_VERSION:'v27.0',
+     WHATSAPP_TEMPLATE_NAME:'owner_enquiry_alert',CRM_WHATSAPP_TO:'919340098177'};
+  assert.equal(validateCrmConfig(configured,context).projectId,'mateshwari-travellers');
+});
+
 test("backup authenticated encryption rejects damaged contents and wrong keys", () => {
   const key = "d".repeat(64),
     bytes = seal({ documents: [{ kind: "synthetic" }] }, key);

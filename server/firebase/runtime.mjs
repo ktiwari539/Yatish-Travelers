@@ -45,11 +45,15 @@ export function validateCrmConfig(env, context = {}) {
     throw Error("Incomplete Firebase service account configuration");
   if (!["disabled", "live"].includes(env.CRM_NOTIFICATIONS_MODE || "disabled"))
     throw Error("Invalid notification mode");
-  if (
-    env.CRM_NOTIFICATIONS_MODE === "live" &&
-    env.CRM_NOTIFICATION_APPROVAL !== "owner-approved"
-  )
-    throw Error("Notification approval required");
+  if (env.CRM_NOTIFICATIONS_MODE === "live") {
+    if (env.CRM_NOTIFICATION_APPROVAL !== "owner-approved")
+      throw Error("Notification approval required");
+    if (!env.RESEND_API_KEY || !env.CRM_EMAIL_FROM || !env.CRM_EMAIL_TO ||
+        !env.WHATSAPP_BUSINESS_TOKEN || !env.WHATSAPP_PHONE_NUMBER_ID ||
+        !env.WHATSAPP_TEMPLATE_NAME || !env.WHATSAPP_GRAPH_VERSION ||
+        !/^\d{10,15}$/.test(env.CRM_WHATSAPP_TO || ""))
+      throw Error("Both business alert providers must be configured before live mode");
+  }
   return {
     emulator,
     projectId: env.CRM_FIREBASE_PROJECT_ID,
@@ -113,7 +117,8 @@ export function createRuntime(env, context, { mediaStore, backupStore } = {}) {
       whatsappReady: Boolean(
         env.WHATSAPP_BUSINESS_TOKEN &&
           env.WHATSAPP_PHONE_NUMBER_ID &&
-          env.WHATSAPP_TEMPLATE_NAME,
+          env.WHATSAPP_TEMPLATE_NAME &&
+          env.WHATSAPP_GRAPH_VERSION,
       ),
     },
     env,

@@ -1,5 +1,5 @@
 import { ApiError } from "./repository.mjs";
-/** Explicit owner-approved dispatch only. No scheduler, background sends or automatic retries. */
+/** Explicit owner-approved dispatch: reserve a job once; never retry uncertain sends automatically. */
 export async function dispatchNotification(runtime, id) {
   const env = runtime.env;
   if (
@@ -44,6 +44,8 @@ export async function dispatchNotification(runtime, id) {
     "Mateshwari Travellers",
     "Reference: " + reference,
     "Customer: " + record.name,
+    "Phone: " + (record.phone || "Not provided"),
+    "Vehicle: " + (record.vehicle || "To be confirmed"),
     record.pickup + " → " + record.destination,
     job.quote
       ? "Quotation: ₹" + job.quote.amount
@@ -119,4 +121,32 @@ export async function dispatchNotification(runtime, id) {
   }
   await ref.update(outcome);
   return { id, ...outcome };
+}
+
+
+/** Dispatch only business alerts, never unapproved customer acknowledgements.
+ * The transaction has already saved the enquiry/quote; failures must not lose it.
+ * One equality query avoids needing a new composite Firestore index.
+ */
+export async function dispatchBusinessAlerts(runtime, enquiryId, purpose, quoteId = null, send = dispatchNotification) {
+  const env = runtime.env;
+  if (env.CRM_NOTIFICATIONS_MODE !== 'live' || env.CRM_NOTIFICATION_APPROVAL !== 'owner-approved') return [];
+  if (!['new_enquiry', 'confirmed_quote'].includes(purpose)) throw new ApiError('INVALID_NOTIFICATION_PURPOSE');
+  if (!/^[\w-]{16,100}$/.test(enquiryId)) throw new ApiError('INVALID_ID');
+  const snapshot = await runtime.repository.docs.where('enquiryId', '==', enquiryId).get();
+  const queued = snapshot.docs.map(d => d.data()).filter(job =>
+    job.kind === 'notification' && job.enquiryId === enquiryId &&
+    job.purpose === purpose && job.status === 'preview' &&
+    (purpose !== 'confirmed_quote' || (quoteId && job.quote?.id === quoteId)) &&
+    ((job.channel === 'email' && job.recipient === env.CRM_EMAIL_TO) ||
+     (job.channel === 'whatsapp' && job.recipient === env.CRM_WHATSAPP_TO))
+  ).slice(0, 2);
+  return Promise.all(queued.map(async job => {
+    try {
+      const sent = await send(runtime, job.id);
+      return {channel: job.channel, purpose: job.purpose, status: sent.status};
+    } catch {
+      return {channel: job.channel, purpose: job.purpose, status: 'error'};
+    }
+  }));
 }

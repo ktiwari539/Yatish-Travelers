@@ -1,7 +1,7 @@
 import { decodeBase64 } from "./media.mjs";
 import { ApiError } from "./repository.mjs";
 import { importLegacyBatch } from "./migration.mjs";
-import { dispatchNotification } from "./notifications.mjs";
+import { dispatchNotification, dispatchBusinessAlerts } from "./notifications.mjs";
 import { createBackup, restoreBackup } from "./backup.mjs";
 export const json = (value, status = 200) =>
   Response.json(value, {
@@ -66,15 +66,19 @@ export function createCrmHandler(runtime) {
         const c = await r.catalog();
         return json({ ...c, vehicles: c.vehicles.filter((v) => v.enabled) });
       }
-      if (p === "/api/enquiries" && m === "POST")
-        return json(
-          await r.create(
-            await body(req),
-            req.headers.get("idempotency-key"),
-            context.ip,
-          ),
-          201,
-        );
+      if (p === "/api/enquiries" && m === "POST") {
+        const saved = await r.create(await body(req), req.headers.get("idempotency-key"), context.ip);
+        if (!saved.replay && runtime.env.CRM_NOTIFICATIONS_MODE === "live") {
+          try {
+            const sent = await dispatchBusinessAlerts(runtime, saved.id, "new_enquiry");
+            for (const result of sent) {
+              const row = saved.delivery?.find(d => d.channel === result.channel && d.purpose === result.purpose);
+              if (row) row.status = result.status;
+            }
+          } catch { /* Never turn a saved enquiry into a failed booking because of notifications. */ }
+        }
+        return json(saved, 201);
+      }
       if (p === "/api/events" && m === "POST")
         return json(await r.event(await body(req), context.ip), 202);
       if (/^\/api\/(uploads|models|reviewed-media)\//.test(p) && m === "GET")
@@ -104,18 +108,19 @@ export function createCrmHandler(runtime) {
           );
         const match =
           /^\/api\/admin\/enquiries\/([\w-]{1,100})(?:\/(quotation))?$/.exec(p);
-        if (
-          match &&
-          ((!match[2] && m === "PATCH") || (match[2] && m === "POST"))
-        )
-          return json(
-            await r.update(
-              match[1],
-              await body(req),
-              match[2] ? "quotation" : "status",
-            ),
-            match[2] ? 201 : 200,
-          );
+        if (match && ((!match[2] && m === "PATCH") || (match[2] && m === "POST"))) {
+          const saved = await r.update(match[1], await body(req), match[2] ? "quotation" : "status");
+          if (match[2] && runtime.env.CRM_NOTIFICATIONS_MODE === "live") {
+            try {
+              const sent = await dispatchBusinessAlerts(runtime, match[1], "confirmed_quote", saved.quote?.id);
+              for (const result of sent) {
+                const row = saved.delivery?.find(d => d.channel === result.channel && d.purpose === result.purpose);
+                if (row) row.status = result.status;
+              }
+            } catch { /* Keep the saved quotation; inspect the notification outbox. */ }
+          }
+          return json(saved, match[2] ? 201 : 200);
+        }
         if (p === "/api/admin/site-content" && m === "GET")
           return json(await runtime.siteContent.readAdmin());
         if (p === "/api/admin/site-content" && m === "PUT")
