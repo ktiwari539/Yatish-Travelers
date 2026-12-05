@@ -71,14 +71,23 @@ export function PhotoTurntable({model,frames,onFailure}:{
  };
  const end=(event:React.PointerEvent)=>{
   if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId);
-  drag.current=null;interaction();
+  if(drag.current){drag.current=null;interaction();}
  };
+ // WebKit can lose pointer capture while a held mouse button is still down.
+ // Capture loss alone must never restart the rotation; a real release/cancel
+ // event on the window completes the drag even if it ends outside the viewport.
+ useEffect(()=>{
+  const release=()=>{if(drag.current){drag.current=null;interaction();}};
+  window.addEventListener('pointerup',release);
+  window.addEventListener('pointercancel',release);
+  return()=>{window.removeEventListener('pointerup',release);window.removeEventListener('pointercancel',release);};
+ },[]);
  return <div className="ride-genuine-turntable" role="group"
    aria-label={'360-degree photographic rotation of '+model}
    data-turntable-ready={ready?'true':'false'}>
    <div className="ride-turntable-viewport" tabIndex={0}
     onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
-    onLostPointerCapture={()=>{if(drag.current){drag.current=null;interaction();}}}
+    onLostPointerCapture={()=>{/* Not a release: WebKit may drop capture during a held drag. */}}
     onKeyDown={event=>{
       if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
        event.preventDefault();interaction();
