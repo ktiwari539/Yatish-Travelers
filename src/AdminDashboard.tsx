@@ -39,7 +39,7 @@ function AdminWorkspace({token,logout}:{token:string;logout:()=>void}) {
   const [manualSaving,setManualSaving]=useState(false);
   const [tab,setTab]=useState<AdminTab>('overview');
   const [lastSynced,setLastSynced]=useState<Date|null>(null);
-  const [delivery,setDelivery]=useState<{config:{mode:string;emailReady:boolean;whatsappReady:boolean;businessEmail:string;businessWhatsApp:string};items:Array<{id:string;createdAt:string;enquiryId:string;channel:string;purpose:string;recipient:string;status:string;detail:string}>}|null>(null);
+  const [delivery,setDelivery]=useState<{config:{mode:string;emailReady:boolean;whatsappReady:boolean;businessEmail:string;businessEmailBcc?:string;businessWhatsApp:string};items:Array<{id:string;createdAt:string;enquiryId:string;channel:string;purpose:string;recipient:string;status:string;detail:string}>}|null>(null);
   const [quoteEditing,setQuoteEditing]=useState<string|null>(null);
   const [quoteSaving,setQuoteSaving]=useState(false);
   const [quoteFeedback,setQuoteFeedback]=useState('');
@@ -134,7 +134,7 @@ function AdminWorkspace({token,logout}:{token:string;logout:()=>void}) {
         <div className="crm-notifications">
           <div className="crm-heading"><div><span className="crm-eyebrow">Messaging / {delivery?.config.mode==='live'?'Automatic business alerts':'Preview only'}</span><h1>Email & WhatsApp outbox.</h1><p>{delivery?.config.mode==='live'?'New enquiries and quotations request business email and WhatsApp messages. Provider acceptance does not guarantee delivery.':'Enquiry notifications are saved but are NOT delivered to email or WhatsApp until verified providers and owner approval are configured.'}</p></div><button className="crm-refresh" type="button" onClick={()=>void load()}><RefreshCw size={16}/> Refresh</button></div>
           <div className="crm-delivery-config">
-            <div><Mail size={20}/><strong>Business email</strong><span>{delivery?.config.businessEmail||'Not configured'}</span><small>{delivery?.config.emailReady?'Provider configured':'Provider credentials not connected'}</small></div>
+            <div><Mail size={20}/><strong>Business email</strong><span>{delivery?.config.businessEmail||'Not configured'}</span><small>Safety BCC: {delivery?.config.businessEmailBcc||'Not configured'} · {delivery?.config.emailReady?'Provider configured':'Provider credentials not connected'}</small></div>
             <div><MessageCircle size={20}/><strong>WhatsApp Business API</strong><span>+{delivery?.config.businessWhatsApp||'919340098177'}</span><small>{delivery?.config.whatsappReady?'Provider configured':'Provider credentials and approved template required'}</small></div>
             <div><FileText size={20}/><strong>Delivery mode</strong><span>{delivery?.config.mode||'preview'}</span><small>{delivery?.config.mode==='live'?'New business alerts enabled; customer acknowledgements remain previews':'Preview mode saves notifications without external delivery'}</small></div>
           </div>

@@ -1,4 +1,20 @@
 import { ApiError } from "./repository.mjs";
+/**
+ * Format an alert for Resend. The safety copy is BCC on business notifications
+ * only. Never include internal BCC recipients in customer acknowledgements.
+ */
+export function buildEmailPayload(env, job, reference, message) {
+  const businessAlert = job.recipient === env.CRM_EMAIL_TO &&
+    ['new_enquiry', 'confirmed_quote'].includes(job.purpose);
+  return {
+    from: env.CRM_EMAIL_FROM,
+    to: [job.recipient],
+    ...(businessAlert && env.CRM_EMAIL_BCC ? { bcc: [env.CRM_EMAIL_BCC] } : {}),
+    ...(env.CRM_EMAIL_TO ? { reply_to: env.CRM_EMAIL_TO } : {}),
+    subject: "Mateshwari Travellers — " + reference,
+    text: message,
+  };
+}
 /** Explicit owner-approved dispatch: reserve a job once; never retry uncertain sends automatically. */
 export async function dispatchNotification(runtime, id) {
   const env = runtime.env;
@@ -64,12 +80,7 @@ export async function dispatchNotification(runtime, id) {
               "Content-Type": "application/json",
               "Idempotency-Key": job.id,
             },
-            body: JSON.stringify({
-              from: env.CRM_EMAIL_FROM,
-              to: [job.recipient],
-              subject: "Mateshwari Travellers — " + reference,
-              text: message,
-            }),
+            body: JSON.stringify(buildEmailPayload(env, job, reference, message)),
           })
         : await fetch(
             "https://graph.facebook.com/" +

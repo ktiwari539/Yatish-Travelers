@@ -144,7 +144,7 @@ const fleet: FleetVehicle[] = [
 
 
 const contactWhatsapp='https://wa.me/919340098177';
-const contactEmail='mailto:ktiwari539@gmail.com';
+const contactEmail='mailto:mateshwaritravellers@gmail.com';
 const getVisitorSession=()=>{
   try {
     let value=sessionStorage.getItem('mt-visitor-session');
@@ -776,7 +776,7 @@ Night stay: ${nightStay ? 'Yes' : 'No'}`;
         onQuote={name=>{selectFeatured(name);setStudioVehicle(null);openQuote('quote','car-studio',name);}}/>}
       <footer id="contact">
         <div><strong>Mateshwari Travellers</strong><p>Premium chauffeur-driven travel for local and outstation journeys.</p></div>
-        <div><span>Booking</span><a href="#fare">Calculate Fare</a><a href="/stories">Stories from the Road</a><a href="/jabalpur-car-rental">Jabalpur car rental enquiries</a><WhatsappLink label="WhatsApp us" source="footer"/><a href={contactEmail}>Email: ktiwari539@gmail.com</a><a href="tel:+919340098177">Call: +91 93400 98177</a><button className="footer-action" type="button" onClick={() => openQuote('callback','footer')}>Request a callback</button></div>
+        <div><span>Booking</span><a href="#fare">Calculate Fare</a><a href="/stories">Stories from the Road</a><a href="/jabalpur-car-rental">Jabalpur car rental enquiries</a><WhatsappLink label="WhatsApp us" source="footer"/><a href={contactEmail}>Email: mateshwaritravellers@gmail.com</a><a href="tel:+919340098177">Call: +91 93400 98177</a><button className="footer-action" type="button" onClick={() => openQuote('callback','footer')}>Request a callback</button></div>
         <div><span>Travel</span><p>Local city rides · Outstation trips · Airport transfers · Family journeys · Corporate mobility</p></div>
         <div className="image-credits">
           <span>Image credits</span>

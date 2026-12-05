@@ -53,6 +53,11 @@ export function validateCrmConfig(env, context = {}) {
         !env.WHATSAPP_TEMPLATE_NAME || !env.WHATSAPP_GRAPH_VERSION ||
         !/^\d{10,15}$/.test(env.CRM_WHATSAPP_TO || ""))
       throw Error("Both business alert providers must be configured before live mode");
+    // Owner-required backup copy must be configured and distinct from the primary.
+    const validEmail = value => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value || "");
+    if (!validEmail(env.CRM_EMAIL_TO) || !validEmail(env.CRM_EMAIL_BCC) ||
+        env.CRM_EMAIL_TO.toLowerCase() === env.CRM_EMAIL_BCC.toLowerCase())
+      throw Error("Distinct valid primary email and backup BCC are required before live mode");
   }
   return {
     emulator,
@@ -112,6 +117,7 @@ export function createRuntime(env, context, { mediaStore, backupStore } = {}) {
     notificationConfig: {
       mode: env.CRM_NOTIFICATIONS_MODE || "disabled",
       businessEmail: env.CRM_EMAIL_TO || "",
+      businessEmailBcc: env.CRM_EMAIL_BCC || "",
       businessWhatsApp: env.CRM_WHATSAPP_TO || "",
       emailReady: Boolean(env.RESEND_API_KEY && env.CRM_EMAIL_FROM),
       whatsappReady: Boolean(

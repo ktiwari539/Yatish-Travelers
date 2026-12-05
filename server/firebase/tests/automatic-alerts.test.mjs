@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dispatchBusinessAlerts } from '../notifications.mjs';
+import { dispatchBusinessAlerts, buildEmailPayload } from '../notifications.mjs';
 const id='11111111-2222-4333-8444-555555555555';
 const business={CRM_NOTIFICATIONS_MODE:'live',CRM_NOTIFICATION_APPROVAL:'owner-approved',CRM_EMAIL_TO:'owner@example.invalid',CRM_WHATSAPP_TO:'919340098177'};
 const jobs=[
@@ -29,4 +29,17 @@ test('a quote dispatch never sends previous quote or customer acknowledgement',a
 test('provider errors do not throw away the saved enquiry',async()=>{
  const outcomes=await dispatchBusinessAlerts(mock(),id,'new_enquiry',null,async()=>{throw Error('synthetic provider rejection')});
  assert.deepEqual(outcomes.map(x=>x.status),['error','error']);
+});
+
+test('Resend payload includes safety BCC only on business lead alerts',()=>{
+ const env={CRM_EMAIL_FROM:'Mateshwari <notify@example.invalid>',CRM_EMAIL_TO:'mateshwaritravellers@gmail.com',CRM_EMAIL_BCC:'ktiwari@gmail.com'};
+ const owner=buildEmailPayload(env,{recipient:env.CRM_EMAIL_TO,purpose:'new_enquiry'},'ABC12345','Synthetic booking details');
+ assert.deepEqual(owner.to,['mateshwaritravellers@gmail.com']);
+ assert.deepEqual(owner.bcc,['ktiwari@gmail.com']);
+ assert.equal(owner.reply_to,'mateshwaritravellers@gmail.com');
+ const quote=buildEmailPayload(env,{recipient:env.CRM_EMAIL_TO,purpose:'confirmed_quote'},'ABC12345','Synthetic quoted details');
+ assert.deepEqual(quote.bcc,['ktiwari@gmail.com']);
+ const customer=buildEmailPayload(env,{recipient:'customer@example.invalid',purpose:'acknowledgement'},'ABC12345','Synthetic acknowledgement');
+ assert.equal(Object.hasOwn(customer,'bcc'),false,'Never expose owner safety BCC on customer emails');
+ assert.equal(customer.reply_to,env.CRM_EMAIL_TO);
 });
